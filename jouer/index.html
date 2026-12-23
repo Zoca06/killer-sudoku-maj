@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Killer Sudoku">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone.png">
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>{
+ const premier=!navigator.serviceWorker.controller;
+ navigator.serviceWorker.register('sw.js').catch(()=>{});
+ navigator.serviceWorker.ready.then(()=>{if(premier)toast('Prêt pour jouer sans réseau')});
+});
+</script>
+<title>Killer Sudoku</title>
+<style>
+:root{
+ --bg:#000;--s1:#0d0d0f;--s2:#161618;--s3:#222225;--line:#2a2a2d;
+ --tx:#f5f5f7;--tx2:#8e8e93;--tx3:#55555a;
+ --acc:#e5b85c;--acc2:rgba(229,184,92,.16);--ok:#30d158;--bad:#ff453a;
+ --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);
+ --f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+ --fd:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;
+ --fr:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:var(--f);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+[hidden]{display:none!important}
+.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 18px) 20px calc(var(--sb) + 96px)}
+.view.full{padding-bottom:calc(var(--sb) + 16px);display:flex;flex-direction:column}
+.eyebrow{font-size:13px;color:var(--tx2);letter-spacing:.02em}
+h1{font-family:var(--fd);font-size:34px;font-weight:700;letter-spacing:-.025em;margin:2px 0 22px}
+h2{font-size:13px;font-weight:500;color:var(--tx2);letter-spacing:.06em;text-transform:uppercase;margin:30px 0 10px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card+.card{margin-top:12px}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--tx2)}
+.small{font-size:13px}
+.big{font-family:var(--fd);font-size:44px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.title{font-size:20px;font-weight:600;letter-spacing:-.015em}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 22px;border-radius:23px;background:var(--tx);color:#000;font-weight:600;font-size:16px;transition:transform .12s}
+.btn:active,.press:active{transform:scale(.97)}
+.btn.ghost{background:var(--s2);color:var(--tx)}
+.btn.wide{width:100%}
+.btn.gold{background:var(--acc);color:#000}
+.list{background:var(--s1);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:16px 18px;width:100%;text-align:left}
+.li+.li{border-top:1px solid var(--line)}
+.chev{color:var(--tx3);font-size:20px}
+.lvl{display:flex;gap:3px;align-items:flex-end}.lvl i{width:4px;border-radius:2px;background:var(--s3)}.lvl i:nth-child(1){height:6px}.lvl i:nth-child(2){height:10px}.lvl i:nth-child(3){height:14px}.lvl i:nth-child(4){height:18px}.lvl i:nth-child(5){height:22px}.lvl i.on{background:var(--acc)}
+.dots{display:flex;gap:4px}.dots i{width:6px;height:6px;border-radius:3px;background:var(--s3)}.dots i.on{background:var(--tx)}
+/* Barre d'onglets */
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;padding:8px 8px calc(var(--sb) + 4px);background:rgba(0,0,0,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid var(--line);z-index:20}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--tx3);padding:4px 0}
+.tabs button.on{color:var(--tx)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* Série */
+.flame{width:22px;height:22px;fill:var(--acc)}
+.week{display:flex;justify-content:space-between;margin-top:16px}
+.week div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--tx3)}
+.week b{width:30px;height:30px;border-radius:15px;border:1px solid var(--line);display:grid;place-items:center}
+.week b.done{background:var(--acc);border-color:var(--acc)}
+.week b.done::after{content:"";width:9px;height:5px;border:2px solid #000;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.week b.today{border-color:var(--tx)}
+/* Segment */
+.seg{display:flex;background:var(--s2);border-radius:11px;padding:3px;margin-bottom:16px}
+.seg button{flex:1;height:34px;border-radius:9px;font-size:14px;font-weight:500;color:var(--tx2)}
+.seg button.on{background:var(--s3);color:var(--tx)}
+/* Écran de jeu */
+.top{display:flex;align-items:center;height:44px;gap:8px}
+.icon{width:40px;height:40px;display:grid;place-items:center;border-radius:20px}
+.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top .mid{flex:1;text-align:center;font-size:15px;font-weight:600}
+.top .mid small{display:block;font-size:12px;font-weight:400;color:var(--tx2)}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--tx2);margin:10px 2px 8px;font-variant-numeric:tabular-nums}
+.meta b{color:var(--tx);font-weight:500}
+.board{position:relative;width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);border:1.5px solid #8a8a90;border-radius:6px;overflow:hidden;background:var(--bg)}
+.c{position:relative;min-width:0;min-height:0;overflow:hidden;border-right:1px solid #232326;border-bottom:1px solid #232326;display:grid;place-items:center;font-family:var(--fr);font-size:min(6.4vw,30px);font-weight:400;transition:background .12s}
+.c:nth-child(9n){border-right:0}.c:nth-child(n+73){border-bottom:0}
+.c.br{border-right:1.5px solid #8a8a90}.c.bb{border-bottom:1.5px solid #8a8a90}
+.c.zone{background:#0f0f11}.c.cagehl{background:#131315}.c.sel{background:var(--acc2)}
+.c.same .v{color:var(--acc)}
+.c .v{position:relative;z-index:2}
+.c.giv .v{color:var(--tx);font-weight:500}
+.c.usr .v{color:#cfcfd4}
+.c.err .v{color:var(--bad)!important}
+.c.pop .v{animation:pop .22s ease-out}
+@keyframes pop{0%{transform:scale(.6);opacity:.2}100%{transform:scale(1);opacity:1}}
+.c.flash{animation:flash .6s ease-out}
+@keyframes flash{0%{background:rgba(229,184,92,.22)}100%{background:transparent}}
+.c .cg{position:absolute;pointer-events:none;border:0 dashed rgba(255,255,255,.34);z-index:1}
+.c .sum{position:absolute;top:1px;left:2px;font-family:var(--f);font-size:min(2.3vw,10.5px);font-weight:600;color:#b9b9be;background:var(--bg);padding:0 2px 0 1px;line-height:1;z-index:3;border-radius:2px}
+.c.zone .sum{background:#0f0f11}.c.cagehl .sum{background:#131315}.c.sel .sum{background:transparent}
+/* Notes : grille 3x3 fixe. En Killer elle commence sous le total de cage, dans toutes les cases. */
+.c .n{position:absolute;inset:6%;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));line-height:1;font-family:var(--f);font-size:min(2.3vw,10px);color:var(--tx2);z-index:2}
+.kil .c .n{inset:calc(min(2.3vw,10.5px) + 1px) 4px 2px;font-size:min(2.15vw,9.5px)}
+.c .n span{display:grid;place-items:center}
+.c .n span.hl{color:var(--acc);font-weight:700}
+.combo{display:flex;flex-wrap:wrap;gap:5px;min-height:24px;margin-top:10px;font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums;align-items:center}
+.combo span{padding:2px 7px;border-radius:7px;background:var(--s2);color:var(--tx)}
+.combo span.no{background:none;color:var(--tx3);text-decoration:line-through}
+.c.target{background:rgba(229,184,92,.2);box-shadow:inset 0 0 0 2px var(--acc)}
+.c.why{background:rgba(255,255,255,.07)}
+.tools{display:flex;justify-content:space-around;margin:16px 0 6px}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--tx2);width:64px;position:relative}
+.tools svg{width:24px;height:24px;fill:none;stroke:var(--tx);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tools button.on svg{stroke:var(--acc)}.tools button.on{color:var(--acc)}
+.tools .badge{position:absolute;top:-4px;right:12px;font-size:10px;background:var(--s3);color:var(--tx);border-radius:8px;padding:1px 5px}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);margin-top:auto;padding-top:10px}
+.pad button{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--fr);font-size:32px;font-weight:300;border-radius:12px}
+.pad button:active{background:var(--s2)}
+.pad button small{font-family:var(--f);font-size:10px;color:var(--tx3);margin-top:2px}
+.pad button.gone{opacity:.15;pointer-events:none}
+.pad.notes button{color:var(--acc)}
+/* Règles spéciales */
+.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.lines .off{display:none}
+.c.dark{background:repeating-linear-gradient(135deg,#2a3042 0 3px,#1c2130 3px 6px)}.c.dark.sel{background:var(--acc2)}
+.c.dark .cg,.c.dark .sum{visibility:hidden}.c.lit{animation:lit .7s ease-out}
+@keyframes lit{0%{background:#4a5a78}100%{background:transparent}}
+.rule{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font-size:12.5px;line-height:1.3;color:var(--tx2);margin:0 2px 8px}
+.rule b{color:var(--acc);font-weight:600;white-space:nowrap}
+.stamp{flex:none;border:1.5px solid var(--acc);color:var(--acc);border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;transform:rotate(-6deg)}
+.steps .boss b{border-radius:12px}
+/* Feuille du bas */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--s1);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:26px 22px calc(var(--sb) + 18px);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1);z-index:41;max-height:88vh;overflow-y:auto}
+.sheet.on{transform:none}
+.sheet .btn+.btn{margin-top:10px}
+.res{font-family:var(--fd);font-size:28px;font-weight:700;letter-spacing:-.02em}
+.res.ok{color:var(--ok)}.res.bad{color:var(--bad)}
+.delta{font-family:var(--fd);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.explain{font-size:15px;line-height:1.45;color:#d1d1d6;margin:12px 0 20px}
+.kv{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-of-type{border-bottom:0;margin-bottom:18px}
+.kv span{color:var(--tx2)}
+/* Voyage */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 8px;margin-top:16px}
+.steps button{display:flex;flex-direction:column;align-items:center;gap:5px}
+.steps b{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--s2);display:grid;place-items:center;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.steps .done b{border-color:var(--acc);color:var(--acc)}.steps .now b{background:var(--acc);border-color:var(--acc);color:#000}
+.steps button:disabled{opacity:.35}
+.stars{font-size:10px;letter-spacing:1px;color:var(--acc);height:12px;line-height:12px}.stars i{font-style:normal;color:var(--s3)}
+.stars.xl{font-size:34px;letter-spacing:6px;height:auto;line-height:1.2;margin-top:10px}
+/* Calendrier */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:14px 0 18px;text-align:center;font-size:11px;color:var(--tx3)}
+.cal button{height:38px;border-radius:19px;font-size:15px;color:var(--tx);font-variant-numeric:tabular-nums}
+.cal button.done{background:var(--acc);color:#000;font-weight:600}.cal button.late{background:var(--acc2);color:var(--acc)}
+.cal button.today{box-shadow:inset 0 0 0 1px var(--tx)}.cal button:disabled{color:var(--s3)}
+.medal{width:28px;height:28px;border-radius:14px;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;color:var(--tx3);flex:none}
+.medal.on{background:var(--acc);border-color:var(--acc);color:#000}
+.scrim.clear{background:transparent}
+/* Pause */
+.veil{position:absolute;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:5;border-radius:6px}
+.veil.on{display:flex}
+/* Rush */
+.bar{height:3px;background:var(--s2);border-radius:2px;overflow:hidden;margin:8px 0 2px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width 1s linear}
+.lives{display:flex;gap:6px}.lives i{width:8px;height:8px;border-radius:4px;background:var(--bad)}.lives i.off{background:var(--s3)}
+/* Graphique */
+.spark{width:100%;height:70px;margin-top:14px}
+.spark path{fill:none;stroke:var(--acc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+/* Réglages */
+.tg{width:51px;height:31px;border-radius:16px;background:var(--s3);position:relative;transition:background .2s;flex:none}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;transition:transform .2s}
+.tg.on{background:var(--ok)}.tg.on::after{transform:translateX(20px)}
+.toast{position:fixed;left:50%;top:calc(var(--st) + 10px);transform:translate(-50%,-80px);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:20px;font-size:14px;transition:transform .3s;z-index:60;white-space:nowrap}
+.toast.on{transform:translate(-50%,0)}
+.loading{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);z-index:50;color:var(--tx2);font-size:14px}
+.loading.on{display:grid}
+</style>
+</head>
+<body>
+
+<!-- ============ AUJOURD'HUI ============ -->
+<section class="view" id="v-today">
+ <div class="eyebrow" id="tDate"></div>
+ <h1>Aujourd'hui</h1>
+ <div class="card">
+  <div class="row">
+   <svg class="flame" viewBox="0 0 24 24"><path d="M12 2c1 3.5 5.5 6 5.5 11.5A5.5 5.5 0 0 1 12 19a5.5 5.5 0 0 1-5.5-5.5c0-2.3 1.2-3.9 2.3-5 .2 1.6.9 2.8 2 3.4C10.6 8.8 11 5 12 2z"/><path d="M12 22a3 3 0 0 1-3-3c0-1.6 1.4-2.6 3-4.5 1.6 1.9 3 2.9 3 4.5a3 3 0 0 1-3 3z" opacity=".55"/></svg>
+   <div class="grow"><div class="title" id="tStreak"></div><div class="small muted" id="tStreakSub"></div></div>
+  </div>
+  <div class="week" id="tWeek"></div>
+ </div>
+ <h2>Défi du jour</h2>
+ <div class="card">
+  <div class="row"><div class="grow"><div class="title" id="tDailyT">Killer du jour</div><div class="small muted" id="tDailyLv"></div></div><div class="small muted" id="tDailyDots"></div></div>
+  <button class="btn wide press" id="tDailyBtn" style="margin-top:16px"></button>
+  <button class="btn ghost wide press" id="tCal" style="margin-top:10px">Défis des jours passés</button>
+ </div>
+ <div class="card">
+  <div class="row"><div class="grow"><div class="title">3 problèmes du jour</div><div class="small muted" id="tPzSub"></div></div><div class="title" id="tPzDots" style="font-variant-numeric:tabular-nums"></div></div>
+  <button class="btn ghost wide press" id="tPzBtn" style="margin-top:16px"></button>
+ </div>
+ <div id="tResume"></div>
+</section>
+
+<!-- ============ VOYAGE ============ -->
+<section class="view" id="v-trip" hidden>
+ <div class="eyebrow" id="vSub"></div>
+ <h1>Voyage</h1>
+ <button class="btn gold wide press" id="vGo" style="margin-bottom:16px"></button>
+ <div id="vList"></div>
+ <div class="small muted" style="line-height:1.5;margin-top:18px">Chaque ville a sa règle, et tu peux commencer par celle que tu veux. L'étape 10 mélange deux règles. 3 étoiles : sans erreur et sans joker. Une étoile en moins si tu fais une erreur, une autre si tu fais placer un chiffre. Les explications sont gratuites.</div>
+</section>
+
+<!-- ============ PROBLÈMES ============ -->
+<section class="view" id="v-puzzles" hidden>
+ <div class="eyebrow">Entraînement</div>
+ <h1>Problèmes</h1>
+ <div class="card">
+  <div class="small muted">Ton classement</div>
+  <div class="row" style="align-items:baseline;margin-top:6px"><div class="big" id="pRating"></div><div class="delta" id="pTrend"></div></div>
+  <svg class="spark" id="pSpark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+  <button class="btn gold wide press" id="pGo" style="margin-top:14px">Résoudre un problème</button>
+ </div>
+ <div class="card">
+  <div class="row"><div class="grow"><div class="title">Rush · 3 minutes</div><div class="small muted">Un maximum de problèmes, 3 vies. Record : <b id="pRush" style="color:var(--tx)">0</b></div></div></div>
+  <button class="btn ghost wide press" id="pRushGo" style="margin-top:16px">Lancer le Rush</button>
+ </div>
+ <h2>Comment ça marche</h2>
+ <div class="small muted" style="line-height:1.5">Chaque problème cache une seule déduction. Trouve le bon chiffre : ton classement monte. Trompe-toi : il baisse. Plus tu montes, plus les problèmes se corsent. Il y en a de 12 sortes.</div>
+</section>
+
+<!-- ============ JOUER ============ -->
+<section class="view" id="v-play" hidden>
+ <div class="eyebrow">Partie libre</div>
+ <h1>Jouer</h1>
+ <div class="seg" id="playSeg"><button data-m="killer" class="on">Killer</button><button data-m="classic">Classique</button></div>
+ <div class="list" id="playList"></div>
+ <div id="playResume"></div>
+</section>
+
+<!-- ============ PROFIL ============ -->
+<section class="view" id="v-profile" hidden>
+ <div class="eyebrow">Toi</div>
+ <h1>Profil</h1>
+ <div class="list" id="prStats"></div>
+ <h2 id="prAchT"></h2>
+ <div class="list" id="prAch"></div>
+ <h2>Meilleurs temps</h2>
+ <div class="list" id="prBest"></div>
+ <h2>Réglages</h2>
+ <div class="list" id="prSet"></div>
+ <h2>Données</h2>
+ <div class="list"><button class="li" id="prReset" style="color:var(--bad)">Effacer toute la progression</button></div>
+ <div class="small muted" style="text-align:center;margin-top:26px">Killer Sudoku · version 1.0</div>
+</section>
+
+<!-- ============ PARTIE ============ -->
+<section class="view full" id="v-game" hidden>
+ <div class="top">
+  <button class="icon press" id="gBack"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="mid" id="gTitle"></div>
+  <button class="icon press" id="gPause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+ </div>
+ <div class="meta"><span>Erreurs <b id="gErr"></b></span><span id="gTimeWrap"><b id="gTime">00:00</b></span></div>
+ <button class="rule" id="gRule" hidden></button>
+ <div style="position:relative"><div class="board" id="gBoard"></div>
+  <div class="veil" id="gVeil"><div class="title">En pause</div><button class="btn press" id="gResume">Reprendre</button></div></div>
+ <div class="combo" id="gCombo"></div>
+ <div class="tools">
+  <button class="press" id="gUndo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Annuler</button>
+  <button class="press" id="gErase"><svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a1.4 1.4 0 0 1 0-2l9-9a1.4 1.4 0 0 1 2 0l5 5a1.4 1.4 0 0 1 0 2l-8 8"/><path d="M8 11l6 6"/></svg>Effacer</button>
+  <button class="press" id="gNotes"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Notes</button>
+  <button class="press" id="gAuto"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg>Notes auto</button>
+  <button class="press" id="gHint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Indice<span class="badge" id="gHints"></span></button>
+ </div>
+ <div class="pad" id="gPad"></div>
+</section>
+
+<!-- ============ PROBLÈME ============ -->
+<section class="view full" id="v-puzzle" hidden>
+ <div class="top">
+  <button class="icon press" id="zBack"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="mid" id="zTitle"></div>
+  <div class="icon"></div>
+ </div>
+ <div id="zRushBar" hidden><div class="bar"><i id="zBar"></i></div></div>
+ <div class="meta"><span id="zLeft"></span><span id="zRight"></span></div>
+ <div class="board" id="zBoard"></div>
+ <div style="text-align:center;margin:18px 0 0;font-size:16px;font-weight:500" id="zPrompt"></div>
+ <div class="pad" id="zPad"></div>
+</section>
+
+<nav class="tabs" id="tabs">
+ <button data-v="today" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Aujourd'hui</button>
+ <button data-v="trip"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></svg>Voyage</button>
+ <button data-v="puzzles"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg>Problèmes</button>
+ <button data-v="play"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>Jouer</button>
+ <button data-v="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.1-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></svg>Profil</button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<div class="loading" id="loading">Préparation de la grille…</div>
+
+<script>
+// ================= Moteur de grilles =================
+const $=id=>document.getElementById(id);
+let R=Math.random;
+const RW=[],CL=[],BX=[];for(let i=0;i<81;i++){RW[i]=i/9|0;CL[i]=i%9;BX[i]=(RW[i]/3|0)*3+(CL[i]/3|0)}
+const PEERS=[];for(let i=0;i<81;i++){PEERS[i]=[];for(let j=0;j<81;j++)if(j!==i&&(RW[j]===RW[i]||CL[j]===CL[i]||BX[j]===BX[i]))PEERS[i].push(j)}
+const NB=[];for(let i=0;i<81;i++){const r=RW[i],c=CL[i];NB[i]=[r>0&&i-9,r<8&&i+9,c>0&&i-1,c<8&&i+1].filter(x=>x!==false)}
+const HOUSES=[];for(let k=0;k<9;k++){HOUSES.push({t:'ligne',cells:[...Array(9)].map((_,j)=>k*9+j)},{t:'colonne',cells:[...Array(9)].map((_,j)=>j*9+k)},{t:'carré',cells:[...Array(81).keys()].filter(i=>BX[i]===k)})}
+const KLEVELS={
+ facile:{sizes:[1,2,2,2,3,3],max:4,extra:16},
+ moyen:{sizes:[2,2,3,3,3,4],max:5,extra:4},
+ difficile:{sizes:[2,3,3,4,4,5],max:6,extra:0},
+ expert:{sizes:[3,4,4,5,5,6],max:7,extra:0},
+ extreme:{sizes:[4,5,5,6,6],max:7,extra:0}};
+const CLEVELS={facile:38,moyen:32,difficile:28,expert:24};
+const LVNAME={facile:'Facile',moyen:'Moyen',difficile:'Difficile',expert:'Expert',extreme:'Extrême'};
+const LVN={facile:1,moyen:2,difficile:3,expert:4,extreme:5};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[R()*a.length|0];
+const pop=m=>{let c=0;while(m){m&=m-1;c++}return c};
+const ALL=[...Array(81).keys()];
+
+function fullGrid(){
+ const g=Array(81).fill(0);
+ const go=i=>{if(i===81)return true;for(const d of shuffle([1,2,3,4,5,6,7,8,9]))if(PEERS[i].every(j=>g[j]!==d)){g[i]=d;if(go(i+1))return true}g[i]=0;return false};
+ go(0);return g;
+}
+function makeCages(sol,lv){
+ const cageOf=Array(81).fill(-1);let cages=[];
+ for(const s of shuffle(ALL.slice())){
+  if(cageOf[s]>=0)continue;
+  const id=cages.length,cells=[s];let used=1<<sol[s];cageOf[s]=id;
+  const target=pick(lv.sizes);
+  while(cells.length<target){
+   const opts=[];for(const c of cells)for(const n of NB[c])if(cageOf[n]<0&&!(used>>sol[n]&1)&&!opts.includes(n))opts.push(n);
+   if(!opts.length)break;
+   const n=pick(opts);cageOf[n]=id;cells.push(n);used|=1<<sol[n];
+  }
+  cages.push({cells});
+ }
+ if(lv.sizes[0]>1)for(const k of shuffle([...cages.keys()])){
+  const cg=cages[k];if(cg.cells.length!==1)continue;const s=cg.cells[0];
+  for(const n of shuffle(NB[s].slice())){const o=cageOf[n],oc=cages[o];
+   if(o!==k&&oc.cells.length<lv.max&&!oc.cells.some(c=>sol[c]===sol[s])){oc.cells.push(s);cageOf[s]=o;cg.cells=[];break}}
+ }
+ cages=cages.filter(c=>c.cells.length);
+ cages.forEach((c,k)=>{c.cells.sort((a,b)=>a-b);c.sum=c.cells.reduce((t,i)=>t+sol[i],0);c.cells.forEach(i=>cageOf[i]=k)});
+ return {cages,cageOf};
+}
+// Solveur avec cages (le classique = cages-lignes de somme 45). Renvoie jusqu'à `limit` solutions, null si trop long.
+function solve(cages,cageOf,giv,limit,maxNodes){
+ const v=giv.slice(),Rm=Array(9).fill(0),Cm=Array(9).fill(0),Bm=Array(9).fill(0);
+ const cu=cages.map(()=>0),cr=cages.map(c=>c.sum),cl=cages.map(c=>c.cells.length);
+ for(let i=0;i<81;i++)if(v[i]){const b=1<<v[i],k=cageOf[i];Rm[RW[i]]|=b;Cm[CL[i]]|=b;Bm[BX[i]]|=b;cu[k]|=b;cr[k]-=v[i];cl[k]--}
+ const out=[];let nodes=0;
+ const feas=(k,d)=>{const rem=cr[k]-d,left=cl[k]-1,used=cu[k]|1<<d;if(left===0)return rem===0;if(rem<=0)return false;
+  let lo=0,hi=0,a=0;for(let x=1;x<=9&&a<left;x++)if(!(used>>x&1)){lo+=x;a++}if(a<left)return false;
+  a=0;for(let x=9;x>=1&&a<left;x--)if(!(used>>x&1)){hi+=x;a++}return lo<=rem&&rem<=hi};
+ const rec=()=>{
+  if(++nodes>maxNodes)throw 0;
+  let best=-1,bm=0,bc=10;
+  for(let i=0;i<81;i++)if(!v[i]){const k=cageOf[i],t=Rm[RW[i]]|Cm[CL[i]]|Bm[BX[i]]|cu[k];let m=0;
+   for(let d=1;d<=9;d++)if(!(t>>d&1)&&feas(k,d))m|=1<<d;
+   if(!m)return false;const c=pop(m);if(c<bc){bc=c;bm=m;best=i;if(c===1)break}}
+  if(best<0){out.push(v.slice());return out.length>=limit}
+  const k=cageOf[best],r=RW[best],c=CL[best],x=BX[best];
+  for(let d=1;d<=9;d++)if(bm>>d&1){const b=1<<d;v[best]=d;Rm[r]|=b;Cm[c]|=b;Bm[x]|=b;cu[k]|=b;cr[k]-=d;cl[k]--;
+   const st=rec();v[best]=0;Rm[r]^=b;Cm[c]^=b;Bm[x]^=b;cu[k]^=b;cr[k]+=d;cl[k]++;if(st)return true}
+  return false};
+ try{rec()}catch(e){return null}
+ return out;
+}
+function genKiller(level){
+ const lv=KLEVELS[level];let res;
+ for(let attempt=0;attempt<6;attempt++){
+  const sol=fullGrid(),{cages,cageOf}=makeCages(sol,lv),giv=Array(81).fill(0);
+  for(const i of shuffle(ALL.slice()).slice(0,lv.extra))giv[i]=sol[i];
+  let unique=false;
+  for(let t=0;t<45;t++){
+   const r=solve(cages,cageOf,giv,2,120000);
+   if(r===null){const e=pick(ALL.filter(i=>!giv[i]));giv[e]=sol[e];continue}
+   if(r.length===1){unique=true;break}
+   const i=pick(ALL.filter(i=>!giv[i]&&r[0][i]!==r[1][i]));giv[i]=sol[i];
+  }
+  res={sol,cages,cageOf,giv};
+  if(unique)break;
+ }
+ return res;
+}
+const ROWCAGES=[...Array(9)].map((_,k)=>({cells:HOUSES[k*3].cells,sum:45}));
+function genClassic(level){
+ const sol=fullGrid(),giv=sol.slice(),target=CLEVELS[level];let n=81;
+ for(const i of shuffle(ALL.slice())){
+  if(n<=target)break;
+  const keep=giv[i];giv[i]=0;
+  const r=solve(ROWCAGES,RW,giv,2,40000);
+  if(!r||r.length!==1)giv[i]=keep;else n--;
+ }
+ return {sol,cages:null,cageOf:null,giv};
+}
+const COMBOS=Array.from({length:10},()=>Array(46).fill(0).map(()=>[]));
+for(let m=2;m<1024;m+=2){let s=0,n=0;for(let d=1;d<=9;d++)if(m>>d&1){s+=d;n++}COMBOS[n][s].push(m)}
+const digitsOf=m=>{const a=[];for(let d=1;d<=9;d++)if(m>>d&1)a.push(d);return a};
+
+// ================= Règles spéciales + moteur de logique =================
+const RULES={
+ diag:{n:'Azulejos',s:'Les deux diagonales contiennent aussi 1 à 9.',d:'Les deux grandes diagonales dorées contiennent aussi tous les chiffres de 1 à 9, sans répétition.'},
+ thermo:{n:'Canicule',s:'Les chiffres montent depuis la boule.',d:'Sur chaque thermomètre, les chiffres montent en partant de la boule. Exemple : 2, 4, 5, 8.'},
+ rives:{n:'Deux rives',s:'Deux voisins sur un pont ont au moins 5 d\'écart.',d:'Sur chaque pont, deux cases qui se suivent ont au moins 5 d\'écart. On passe donc toujours d\'une rive (1 à 4) à l\'autre (6 à 9), et le 5 n\'y va jamais. Exemple : 2, 7, 1, 8.'},
+ metro:{n:'Métro',s:'Une ligne contient des chiffres qui se suivent, dans le désordre.',d:'Chaque ligne de métro contient des chiffres qui se suivent, dans n\'importe quel ordre. Exemple : 5, 3, 6, 4.'},
+ taxi:{n:'Taxi',s:'Le rond vaut la somme des cases de la flèche.',d:'Le rond est le prix de la course : il vaut la somme des chiffres le long de la flèche. Exemple : 8 dans le rond, puis 5 et 3.'},
+ nuit:{n:'Nuit polaire',s:'Chaque bon chiffre éclaire les cases autour.',d:'La grille est dans le noir, avec ses cages. Chaque bon chiffre éclaire les 8 cases autour de lui. Il y a toujours assez de lumière pour trouver la suite.'},
+};
+const DIAG=[ALL.filter(i=>RW[i]===CL[i]),ALL.filter(i=>RW[i]+CL[i]===8)].map(cells=>({t:'diagonale',cells}));
+const XHOUSES=[...HOUSES,...DIAG],XPEERS=ALL.map(i=>[...new Set([...PEERS[i],...DIAG.flatMap(D=>D.cells.includes(i)?D.cells:[])])].filter(j=>j!==i));
+const has=(S,r)=>!!S?.rules?.includes(r),peersOf=(S,i)=>(has(S,'diag')?XPEERS:PEERS)[i],housesOf=S=>has(S,'diag')?XHOUSES:HOUSES;
+const AROUND=ALL.map(i=>ALL.filter(j=>Math.abs(RW[i]-RW[j])<2&&Math.abs(CL[i]-CL[j])<2));
+// Peut-on ajouter d après p sur une ligne de n cases ?
+const LINE={
+ thermo:(p,d)=>!p.length||d>p[p.length-1],
+ rives:(p,d)=>!p.length||Math.abs(d-p[p.length-1])>4,
+ metro:(p,d,n)=>!p.includes(d)&&Math.max(d,...p)-Math.min(d,...p)<n,
+ taxi:(p,d,n)=>{if(!p.length)return true;const t=p.slice(1).reduce((a,b)=>a+b,d);return p.length===n-1?t===p[0]:t<p[0]},
+};
+// Cage : chiffres possibles par case (ms = masques), et combinaisons encore possibles
+function fit(ms,sum){
+ const n=ms.length,al=ms.map(()=>0),combos=new Set();
+ for(const C of COMBOS[n][sum]||[]){
+  const F=[new Set([0])];
+  for(let j=0;j<n;j++){const N=new Set();for(const u of F[j])for(let m=ms[j]&C&~u;m;m&=m-1)N.add(u|(m&-m));F.push(N)}
+  if(!F[n].size)continue;
+  combos.add(C);let B=F[n];
+  for(let j=n-1;j>=0;j--){const N=new Set();for(const u of F[j])for(let m=ms[j]&C&~u;m;m&=m-1)if(B.has(u|(m&-m))){al[j]|=m&-m;N.add(u)}B=N}
+ }
+ return {al,combos};
+}
+function lineFit(S,l,M){
+ const n=l.cells.length,al=Array(n).fill(0),p=[],ok=LINE[l.t];
+ const sees=l.cells.map((c,j)=>l.cells.slice(0,j).map((x,k)=>peersOf(S,c).includes(x)?k:-1).filter(k=>k>=0));
+ const go=j=>{if(j===n){p.forEach((d,k)=>al[k]|=1<<d);return}
+  for(let d=1;d<=9;d++)if(M[l.cells[j]]>>d&1&&ok(p,d,n)&&sees[j].every(k=>p[k]!==d)){p.push(d);go(j+1);p.pop()}};
+ go(0);return al;
+}
+const litBy=(S,on)=>{if(!has(S,'nuit'))return null;const L=Array(81).fill(false);for(let i=0;i<81;i++)if(on(i))for(const j of AROUND[i])L[j]=true;return L};
+const seen=(L,cells)=>!L||cells.every(i=>L[i]);
+// Applique la logique à M (masques) tant que ça avance. Renvoie le nombre d'étapes difficiles ; log reçoit la première.
+function deduce(S,M,tier,log,stop){
+ const P=ALL.map(i=>peersOf(S,i)),H=housesOf(S),done=Array(81).fill(false),memo={};let hard=0,ch;
+ const cut=(i,m)=>{const v=M[i]&m;if(v===M[i])return false;M[i]=v;return ch=true};
+ const group=(id,cells,f)=>{const k=cells.map(i=>M[i]).join();if(memo[id]===k)return false;const al=f();let c=false;cells.forEach((i,j)=>{if(cut(i,al[j]))c=true});memo[id]=cells.map(i=>M[i]).join();return c};
+ for(;;){
+  ch=false;
+  for(let i=0;i<81;i++)if(!done[i]&&pop(M[i])===1){done[i]=true;for(const j of P[i])cut(j,~M[i])}
+  if(ch)continue;
+  for(const h of H){let a=0,b=0;for(const i of h.cells){b|=a&M[i];a|=M[i]}a&=~b;if(a)for(const i of h.cells)if(M[i]&a&&pop(M[i])>1)cut(i,M[i]&a)}
+  if(ch)continue;
+  if(stop?.(M))return hard;
+  const L=litBy(S,i=>pop(M[i])===1),inn=[];
+  S.lines?.forEach((l,k)=>{if(seen(L,l.cells))group('l'+k,l.cells,()=>lineFit(S,l,M))});
+  if(S.cages){
+   S.cages.forEach((c,k)=>{if(seen(L,c.cells))group('c'+k,c.cells,()=>fit(c.cells.map(i=>M[i]),c.sum).al)});
+   HOUSES.forEach((h,k)=>{let sum=45;const out=[],ks=new Set();
+    for(const i of h.cells){const q=S.cageOf[i],c=S.cages[q];if(seen(L,c.cells)&&c.cells.every(x=>h.cells.includes(x))){if(!ks.has(q)){ks.add(q);sum-=c.sum}}else out.push(i)}
+    if(ks.size&&out.length)inn.push({k,h,out,sum,ks})});
+   for(const x of inn)if(x.out.length===1)cut(x.out[0],1<<x.sum);
+  }
+  if(ch)continue;
+  if(tier<2)return hard;
+  const hit=(k,cells,t)=>{hard++;if(log&&!log.t)Object.assign(log,{k,cells,t})};
+  const art={ligne:'cette ligne',colonne:'cette colonne','carré':'ce carré',diagonale:'cette diagonale'};
+  find:{
+   for(const h of H){const o=h.cells.filter(i=>pop(M[i])===2);
+    for(let a=0;a<o.length;a++)for(let b=a+1;b<o.length;b++)if(M[o[a]]===M[o[b]]){const m=M[o[a]];for(const i of h.cells)if(i!==o[a]&&i!==o[b])cut(i,~m);
+     if(ch){hit('pair',[o[a],o[b]],`Dans ${art[h.t]}, les deux cases en surbrillance se partagent le ${digitsOf(m).join(' et le ')}. Aucune autre case de ${art[h.t]} ne peut les prendre.`);break find}}}
+   for(const h of H)for(let d=1;d<=9;d++){const cs=h.cells.filter(i=>M[i]>>d&1);if(cs.length<2||cs.length>3)continue;
+    for(const g of H)if(g!==h&&cs.every(i=>g.cells.includes(i))){for(const i of g.cells)if(!h.cells.includes(i))cut(i,~(1<<d));
+     if(ch){hit('lock',cs,`Dans ${art[h.t]}, le ${d} est forcément dans une des cases en surbrillance. Il ne peut donc pas être ailleurs dans ${art[g.t]}.`);break find}}}
+   for(const x of inn)if(x.out.length<5&&group('i'+x.k,x.out,()=>fit(x.out.map(i=>M[i]),x.sum).al)){hit('inn',x.out,`Règle du 45 : dans ${art[x.h.t]}, les cages entières font ${45-x.sum}. Les ${x.out.length} cases en surbrillance font donc ${x.sum} ensemble.`);break find}
+  }
+  if(!ch)return hard;
+ }
+}
+const NEED={facile:0,moyen:0,difficile:1,expert:3,extreme:6}; // étapes difficiles demandées
+function ruleGrid(rules){
+ if(!rules.includes('diag'))return fullGrid();
+ for(;;){const g=Array(81).fill(0);let n=0;
+  const go=()=>{if(++n>400)throw 0;let b=-1,bm=0,bc=10;for(let i=0;i<81;i++)if(!g[i]){let m=0x3FE;for(const j of XPEERS[i])m&=~(1<<g[j]);const c=pop(m);if(!c)return false;if(c<bc){bc=c;bm=m;b=i}}
+   if(b<0)return true;for(const d of shuffle(digitsOf(bm))){g[b]=d;if(go())return true}g[b]=0;return false};
+  try{if(go())return g}catch(e){}}
+}
+function makeLines(sol,t,count){
+ const out=[],used=new Set();
+ for(let k=0;k<200&&out.length<count;k++){
+  const n=pick(t==='taxi'?[3,3,4]:[4,5,5]),p=[pick(ALL)];if(used.has(p[0]))continue;
+  const go=()=>p.length===n||shuffle(AROUND[p[p.length-1]].filter(j=>!p.includes(j)&&!used.has(j))).some(j=>{if(!LINE[t](p.map(i=>sol[i]),sol[j],n))return false;p.push(j);if(go())return true;p.pop();return false});
+  if(go()){p.forEach(i=>used.add(i));out.push({t,cells:p})}
+ }
+ return out;
+}
+const oneBit=M=>M.every(m=>pop(m)===1);
+// Grille créée par la logique : toujours résoluble sans deviner, donc une seule solution.
+function genLogic(mode,level,rules=[]){
+ const tier=NEED[level]?2:1;let best=null;
+ for(let a=0;a<12;a++){
+  const sol=ruleGrid(rules),kc=mode==='killer'?makeCages(sol,KLEVELS[level]):{cages:null,cageOf:null};
+  const L=rules.filter(r=>LINE[r]),lines=L.flatMap(t=>makeLines(sol,t,L.length+(mode==='killer'?0:1)>1?4:5));
+  const S={rules,lines,...kc},giv=Array(81).fill(0),M=Array(81).fill(0x3FE);
+  for(let n=mode==='classic'?17:0;n>0;){const i=pick(ALL);if(!giv[i]){giv[i]=sol[i];M[i]=1<<sol[i];n--}}
+  for(;;){deduce(S,M,tier);if(oneBit(M))break;const x=Math.max(...M.map(pop)),i=pick(ALL.filter(i=>pop(M[i])===x));giv[i]=sol[i];M[i]=1<<sol[i]}
+  const run=()=>{const m=giv.map(v=>v?1<<v:0x3FE),h=deduce(S,m,tier);return oneBit(m)?h:-1};
+  if(tier>1)for(const i of shuffle(ALL.filter(i=>giv[i]))){giv[i]=0;if(run()<0)giv[i]=sol[i]} // aucun chiffre donné en trop
+  const hard=run();
+  if(!best||hard>best.hard)best={sol,...S,giv,hard};
+  if(best.hard>=NEED[level])break;
+ }
+ return best;
+}
+const generate=(mode,level,rules)=>rules?.length||level==='extreme'||NEED[level]?genLogic(mode,level,rules):mode==='killer'?genKiller(level):genClassic(level);
+
+// ================= Générateur de problèmes =================
+// Chaque problème = une position + une case dorée dont le chiffre se déduit en une seule idée.
+const PTYPES=[
+ {id:'single',base:650,name:'Dernier chiffre'},
+ {id:'hidden',base:900,name:'Seule place'},
+ {id:'cage2',base:1100,name:'Cage forcée'},
+ {id:'r45',base:1350,name:'Règle du 45'},
+ {id:'thermo',base:1200,name:RULES.thermo.n,mk:['thermo',14]},
+ {id:'rives',base:1300,name:RULES.rives.n,mk:['rives',14]},
+ {id:'combo',base:1450,name:'Combinaison',mk:[null,20]},
+ {id:'metro',base:1550,name:RULES.metro.n,mk:['metro',14]},
+ {id:'taxi',base:1600,name:RULES.taxi.n,mk:['taxi',14]},
+ {id:'hcage',base:1750,name:'Cages croisées',mk:[null,16]},
+ {id:'lock',base:1900,name:'Verrou',mk:['',24]},
+ {id:'pair',base:2000,name:'Paire',mk:['',24]},
+];
+function addGivens(sol,giv,n,avoid){for(const i of shuffle(ALL.filter(i=>!giv[i]&&!avoid.includes(i))).slice(0,n))giv[i]=sol[i]}
+function genPuzzle(typeId){
+ const t=PTYPES.find(p=>p.id===typeId);
+ for(let tries=0;tries<300;tries++){
+  const p=t.mk?mkPuzzle(typeId,...t.mk):PUZ[typeId]();
+  if(p){p.type=typeId;p.name=t.name;p.rating=Math.round(t.base+(p.bonus||0)+(R()*120-60));return p}
+ }
+}
+// Position au hasard où une case se trouve justement avec l'idée voulue (rule : null = cages, '' = classique)
+function mkPuzzle(id,rule,n){
+ const deep=id==='lock'||id==='pair',sol0=deep?genLogic('classic','difficile'):null,sol=deep?sol0.sol:fullGrid(),kc=rule===null?makeCages(sol,KLEVELS.difficile):{cages:null,cageOf:null},giv=Array(81).fill(0);
+ const S={sol,giv,val:giv,...kc,rules:rule?[rule]:[],lines:rule?makeLines(sol,rule,5):[]};
+ if(deep){const M=sol0.giv.map(v=>v?1<<v:0x3FE);deduce(S,M,1);M.forEach((m,i)=>{if(pop(m)===1)giv[i]=sol[i]})} // on avance jusqu'au vrai blocage
+ else addGivens(sol,giv,n,[]);
+ const old=G;G=S;
+ try{
+  const cx=stepCtx();let h=null;
+  if(deep){const q=findStep(-1,cx);if(q?.k===id)h=q}
+  else for(const i of shuffle(ALL.filter(i=>!giv[i]))){const q=findStep(i,cx,true);if(q?.k===id){h=q;break}}
+  return h&&{...S,target:h.i,why:h.why,explain:`${h.t} C'est un ${sol[h.i]}.`};
+ }finally{G=old}
+}
+const PUZ={
+ single(){
+  const sol=fullGrid(),t=pick(ALL),giv=Array(81).fill(0),why=[];
+  for(let d=1;d<=9;d++){if(d===sol[t])continue;const j=pick(PEERS[t].filter(j=>sol[j]===d));giv[j]=d;why.push(j)}
+  addGivens(sol,giv,14,[t]);
+  return {sol,giv,cages:null,cageOf:null,target:t,why,
+   explain:`Sa ligne, sa colonne et son carré contiennent déjà tous les chiffres sauf le ${sol[t]}.`};
+ },
+ hidden(){
+  const sol=fullGrid(),t=pick(ALL),d=sol[t],giv=Array(81).fill(0);
+  const kind=pick(['carré','carré','ligne','colonne']);
+  const H=kind==='carré'?HOUSES[BX[t]*3+2]:kind==='ligne'?HOUSES[RW[t]*3]:HOUSES[CL[t]*3+1];
+  const why=[...H.cells];
+  for(const c of H.cells){
+   if(c===t)continue;
+   if(R()<.35){giv[c]=sol[c];continue}
+   const opts=[];
+   if(kind!=='ligne'&&RW[c]!==RW[t])opts.push(HOUSES[RW[c]*3].cells.find(j=>sol[j]===d));
+   if(kind!=='colonne'&&CL[c]!==CL[t])opts.push(HOUSES[CL[c]*3+1].cells.find(j=>sol[j]===d));
+   if(kind!=='carré'&&BX[c]!==BX[t])opts.push(HOUSES[BX[c]*3+2].cells.find(j=>sol[j]===d));
+   const o=opts.filter(j=>!H.cells.includes(j));
+   if(!o.length){giv[c]=sol[c];continue}
+   const j=pick(o);giv[j]=d;why.push(j);
+  }
+  addGivens(sol,giv,8,[t]);
+  // Il ne doit pas être trivial (pas de dernier chiffre direct)
+  const seen=new Set(PEERS[t].filter(j=>giv[j]).map(j=>giv[j]));if(seen.size>=8)return null;
+  const art=kind==='carré'?'ce carré':kind==='ligne'?'cette ligne':'cette colonne';
+  return {sol,giv,cages:null,cageOf:null,target:t,why,bonus:kind==='carré'?0:80,
+   explain:`Dans ${art}, le ${d} ne peut aller qu'ici : les autres cases sont remplies ou voient déjà un ${d}.`};
+ },
+ cage2(){
+  const sol=fullGrid(),{cages,cageOf}=makeCages(sol,KLEVELS.moyen);
+  const cands=cages.filter(c=>c.cells.length===2&&COMBOS[2][c.sum].length===1);
+  if(!cands.length)return null;
+  const cg=pick(cands),[a,b]=shuffle(cg.cells.slice()),t=a,o=b,x=sol[o];
+  const opts=[];
+  if(RW[o]!==RW[t])opts.push(['ligne',HOUSES[RW[t]*3].cells.find(j=>sol[j]===x)]);
+  if(CL[o]!==CL[t])opts.push(['colonne',HOUSES[CL[t]*3+1].cells.find(j=>sol[j]===x)]);
+  const [where,j]=pick(opts);
+  const giv=Array(81).fill(0);giv[j]=x;
+  addGivens(sol,giv,14,cg.cells);
+  const [p,q]=digitsOf(COMBOS[2][cg.sum][0]);
+  return {sol,giv,cages,cageOf,target:t,why:[o,j],
+   explain:`Cette cage de 2 cases fait ${cg.sum} : seule combinaison possible, ${p} + ${q}. Le ${x} est déjà dans la ${where}, donc c'est un ${sol[t]}.`};
+ },
+ r45(){
+  const sol=fullGrid(),{cages,cageOf}=makeCages(sol,KLEVELS.moyen);
+  for(const H of shuffle(HOUSES.slice())){
+   const out=H.cells.filter(i=>!cages[cageOf[i]].cells.every(c=>H.cells.includes(c)));
+   if(out.length!==1)continue;
+   const t=out[0],inner=[...new Set(H.cells.filter(i=>i!==t).map(i=>cageOf[i]))];
+   if(inner.length<2)continue;
+   const S=inner.reduce((s,k)=>s+cages[k].sum,0);
+   const giv=Array(81).fill(0);addGivens(sol,giv,10,H.cells);
+   const art=H.t==='carré'?'Un carré':H.t==='ligne'?'Une ligne':'Une colonne';
+   return {sol,giv,cages,cageOf,target:t,why:H.cells.filter(i=>i!==t),bonus:H.t==='carré'?0:120,
+    explain:`${art} contient toujours 1 à 9, soit 45. Les cages entièrement dedans font ${S} : la case restante vaut 45 − ${S} = ${sol[t]}.`};
+  }
+  return null;
+ },
+};
+let lastType='';
+function chooseType(r){
+ const c=Math.min(r,1900),w=PTYPES.map(p=>Math.exp(-(((p.base-c)/300)**2))*(p.id===lastType?.1:1));
+ let x=R()*w.reduce((a,b)=>a+b,0);for(let k=0;k<w.length;k++){x-=w[k];if(x<=0)return lastType=PTYPES[k].id}
+ return lastType=PTYPES[0].id;
+}
+
+// ================= Outils =================
+const qa=(s,r=document)=>[...r.querySelectorAll(s)];
+const fmt=s=>{const h=s/3600|0,m=(s/60|0)%60,x=s%60,p=n=>String(n).padStart(2,'0');return(h?h+':':'')+p(m)+':'+p(x)};
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hashStr=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const p2=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const kdate=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const todayKey=()=>dkey(new Date());
+const addDays=(k,n)=>{const d=kdate(k);d.setDate(d.getDate()+n);return dkey(d)};
+const seeded=(seed,fn)=>{const old=R;R=mulberry(hashStr(seed));try{return fn()}finally{R=old}};
+let toastT=0;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2000)};
+const plural=(n,w)=>`${n} ${w}${n>1?'s':''}`;
+
+// ================= Données =================
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const DEFSET={liveCheck:true,maxErr:true,timer:true,highlight:true,autoClean:true,autoPrune:true,autoFill:false,cageHelp:true};
+const blankStats=()=>({rating:800,rh:[800],pzDone:0,pzOk:0,rush:0,daily:{},dailyPz:{},trip:{},ach:{},games:{killer:{},classic:{}}});
+let ST=Object.assign(blankStats(),LS.get('ks2',{}));
+let SET=Object.assign({},DEFSET,LS.get('ks2set',{}));
+const saveST=()=>LS.set('ks2',ST),saveSET=()=>LS.set('ks2set',SET);
+const gstat=(m,l)=>(ST.games[m][l]??={played:0,won:0,best:0});
+const DAILY_LV=['extreme','difficile','difficile','difficile','expert','expert','expert']; // dimanche → samedi
+const dailyLevel=k=>DAILY_LV[kdate(k).getDay()];
+// Les 6 règles et le Killer pur passent une fois par semaine, dans un ordre qui change
+const dailyRules=k=>{const w=(kdate(k).getDay()+6)%7,x=seeded('ks-week-'+addDays(k,-w),()=>shuffle([...Object.keys(RULES),'']))[w];return x?[x]:[]};
+const rulesOf=g=>g.rules||[];
+const ruleNames=rs=>rs.map(x=>RULES[x].n).join(' + ');
+const dayDone=k=>!!ST.daily[k]&&!ST.daily[k].late; // un défi rattrapé ne compte pas dans la série
+function streak(){let k=todayKey();if(!dayDone(k))k=addDays(k,-1);let n=0;while(dayDone(k)){n++;k=addDays(k,-1)}return n}
+function bestStreak(){const ks=Object.keys(ST.daily).filter(dayDone).sort();let b=0,c=0,prev=null;for(const k of ks){c=prev&&addDays(prev,1)===k?c+1:1;b=Math.max(b,c);prev=k}return b}
+
+// Parties en cours : une par défi, par étape du voyage et par mode + niveau.
+const slotOf=g=>g.daily?'d:'+g.daily:g.trip?'v:'+g.trip:g.mode+':'+g.level;
+const saves=()=>LS.get('ks2saves',{});
+const saved=k=>saves()[k]||null;
+{const old=LS.get('ks2game',null);if(old){if(old.state==='play'){const a=saves();a[slotOf(old)]??={at:Date.now(),...old};LS.set('ks2saves',a)}LS.del('ks2game')}}
+const saveName=g=>g.daily?'Killer du '+kdate(g.daily).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}):g.trip?`${TRIP[(g.trip-1)/10|0]} · étape ${(g.trip-1)%10+1}`:`${g.mode==='killer'?'Killer':'Classique'} · ${LVNAME[g.level]}`;
+const pct=g=>{const n=g.giv.filter(v=>!v).length;return n?Math.round(100*g.val.filter((v,i)=>!g.giv[i]&&v===g.sol[i]).length/n):0};
+function resumeList(el,max){
+ const L=Object.values(saves()).sort((a,b)=>b.at-a.at).slice(0,max);
+ el.innerHTML=L.length?`<h2>En cours</h2><div class="list">`+L.map(g=>`<button class="li" data-s="${slotOf(g)}"><div class="grow"><div style="font-weight:600">${saveName(g)}</div><div class="small muted">${fmt(g.time)} · ${pct(g)} %</div></div><span class="chev">›</span></button>`).join('')+'</div>':'';
+ qa('.li',el).forEach(b=>b.onclick=()=>resume(b.dataset.s));
+}
+
+// ================= Voyage =================
+const TRIP=['Lisbonne','Marrakech','Istanbul','Tokyo','New York','Reykjavik'];
+const TRIPR=['diag','thermo','rives','metro','taxi','nuit']; // la règle de chaque ville
+const TRIPLV=[['moyen','difficile'],['moyen','difficile'],['difficile','difficile'],['difficile','expert'],['expert','expert'],['expert','extreme']];
+const TRIPN=TRIP.length*10;
+const tripStep=n=>{const c=(n-1)/10|0,j=(n-1)%10,rule=TRIPR[c],boss=j===9;
+ return {mode:n%3||rule==='nuit'?'killer':'classic',level:boss&&c?'expert':TRIPLV[c][j<5?0:1],rules:boss?[rule,TRIPR[c?c-1:1]]:[rule]}};
+// Prochaine étape : d'abord la suite de la même ville, sinon la première pas encore faite
+const tripNext=(from=0)=>{const c=from?(from-1)/10|0:-1;if(from)for(let n=c*10+1;n<=c*10+10;n++)if(!ST.trip[n])return n;for(let n=1;n<=TRIPN;n++)if(!ST.trip[n])return n;return 0};
+const cityDone=c=>[...Array(10)].every((_,j)=>ST.trip[c*10+j+1]);
+const tripOpen=n=>ST.trip[n]||(n-1)%10===0||!!ST.trip[n-1];
+const tripStars=()=>Object.values(ST.trip).reduce((a,b)=>a+b,0);
+const starsHtml=n=>'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i>';
+function startTrip(n){const t=tripStep(n);saved('v:'+n)?resume('v:'+n):startGame(t.mode,t.level,null,n,t.rules)}
+function renderTrip(){
+ const nx=tripNext(ST.lastTrip);
+ $('vSub').textContent=`${tripStars()} étoiles sur ${TRIPN*3}`;
+ $('vGo').textContent=nx?`${saved('v:'+nx)?'Reprendre':'Jouer'} : ${TRIP[(nx-1)/10|0]}, étape ${(nx-1)%10+1}`:'Voyage terminé';$('vGo').disabled=!nx;$('vGo').onclick=()=>nx&&startTrip(nx);
+ $('vList').innerHTML=TRIP.map((c,s)=>{
+  const ns=[...Array(10)].map((_,j)=>s*10+j+1),lv=[...new Set(TRIPLV[s].map(l=>LVNAME[l]))].join(' à ').toLowerCase();
+  return `<div class="card"><div class="row"><div class="grow"><div class="title">${c}</div><div class="small" style="margin:3px 0 2px"><b style="color:var(--acc)">${RULES[TRIPR[s]].n}</b> <span class="muted">· ${lv}</span></div><div class="small muted">${RULES[TRIPR[s]].s}</div></div>${cityDone(s)?'<div class="stamp">Visité</div>':`<div class="small muted">${ns.filter(n=>ST.trip[n]).length}/10</div>`}</div><div class="steps">`+
+   ns.map(n=>{const d=ST.trip[n];return `<button class="press ${d?'done':n===nx?'now':''} ${n%10?'':'boss'}" data-n="${n}" aria-label="${c}, étape ${(n-1)%10+1}" ${tripOpen(n)?'':'disabled'}><b>${(n-1)%10+1}</b><span class="stars">${d?starsHtml(d):''}</span></button>`}).join('')+'</div></div>'}).join('');
+ qa('.steps button',$('vList')).forEach(b=>b.onclick=()=>startTrip(+b.dataset.n));
+}
+
+// ================= Succès =================
+const wonBy=f=>Object.entries(ST.games).reduce((a,[m,ls])=>a+Object.entries(ls).reduce((x,[l,g])=>x+(f(m,l)?g.won:0),0),0);
+const ACH=[ // nom, description, valeur, objectif
+ ['first','Première grille','Termine une grille',()=>wonBy(()=>1),1],
+ ['ten','Habitué','Termine 10 grilles',()=>wonBy(()=>1),10],
+ ['fifty','Passionné','Termine 50 grilles',()=>wonBy(()=>1),50],
+ ['hundred','Centurion','Termine 100 grilles',()=>wonBy(()=>1),100],
+ ['kexp','Sans pitié','Termine un Killer expert',()=>wonBy((m,l)=>m==='killer'&&l==='expert'),1],
+ ['kext','Intouchable','Termine une grille Extrême',()=>wonBy((m,l)=>l==='extreme'),1],
+ ['rules','Polyglotte','Gagne avec chacune des 6 règles',()=>Object.keys(ST.rules||{}).length,6],
+ ['boss','Fin de séjour','Termine l\'étape 10 d\'une ville',()=>Object.keys(ST.trip).filter(n=>n%10===0).length,1],
+ ['cexp','Minimaliste','Termine un Classique expert',()=>wonBy((m,l)=>m==='classic'&&l==='expert'),1],
+ ['clean','Sans faute','Termine une grille sans erreur ni joker',()=>ST.clean||0,1],
+ ['clean10','Main sûre','Termine 10 grilles sans erreur ni joker',()=>ST.clean||0,10],
+ ['s3','Rituel','3 jours de suite',bestStreak,3],
+ ['s7','Semaine parfaite','7 jours de suite',bestStreak,7],
+ ['s30','Un mois entier','30 jours de suite',bestStreak,30],
+ ['t10','Première escale','Termine 10 étapes du voyage',()=>Object.keys(ST.trip).length,10],
+ ['t60','Tour du monde','Termine tout le voyage',()=>Object.keys(ST.trip).length,TRIPN],
+ ['st90','Chasseur d\'étoiles','Gagne 90 étoiles',tripStars,90],
+ ['p25','Déduction','Réussis 25 problèmes',()=>ST.pzOk,25],
+ ['r1200','Grand esprit','Atteins 1200 de classement',()=>Math.max(...ST.rh,ST.rating),1200],
+ ['rush10','Éclair','10 problèmes en un Rush',()=>ST.rush,10],
+ ['rush20','Foudre','20 problèmes en un Rush',()=>ST.rush,20],
+];
+function checkAch(){const N=ACH.filter(a=>!ST.ach[a[0]]&&a[3]()>=a[4]);if(!N.length)return;for(const a of N)ST.ach[a[0]]=todayKey();saveST();toast(N.length>1?`${N.length} succès débloqués`:`Succès : ${N[0][1]}`)}
+
+// ================= Navigation =================
+const TABS=['today','trip','puzzles','play','profile'];
+let view='today';
+function show(v){
+ view=v;
+ for(const s of qa('.view'))s.hidden=s.id!=='v-'+v;
+ $('tabs').hidden=!TABS.includes(v);
+ qa('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ if(v==='today')renderToday();if(v==='trip')renderTrip();if(v==='puzzles')renderPuzzles();if(v==='play')renderPlay();if(v==='profile')renderProfile();
+ $('v-'+v).scrollTop=0;
+}
+qa('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function sheet(html){$('sheet').innerHTML=html;$('scrim').classList.add('on');$('sheet').classList.add('on')}
+function closeSheet(){$('scrim').classList.remove('on','clear');$('sheet').classList.remove('on')}
+function busy(fn){$('loading').classList.add('on');setTimeout(()=>{try{fn()}finally{$('loading').classList.remove('on')}},30)}
+
+// Cases éclairées (Nuit polaire), ou null si la grille n'est pas dans le noir
+const lit=S=>litBy(S,i=>!!S.giv[i]||(!!S.val[i]&&S.val[i]===S.sol[i]));
+// ================= Plateau (partagé jeu / problèmes) =================
+function buildBoard(el,S){
+ el.innerHTML='';el.classList.toggle('kil',!!S.cages);
+ for(let i=0;i<81;i++){
+  const c=document.createElement('div');c.className='c';
+  if(CL[i]===2||CL[i]===5)c.classList.add('br');if(RW[i]===2||RW[i]===5)c.classList.add('bb');
+  if(S.cages){
+   const k=S.cageOf[i],same=j=>j>=0&&j<81&&S.cageOf[j]===k;
+   const up=RW[i]>0&&same(i-9),dn=RW[i]<8&&same(i+9),lf=CL[i]>0&&same(i-1),rt=CL[i]<8&&same(i+1);
+   const g=document.createElement('i');g.className='cg';const I='2px';
+   g.style.top=up?'-1px':I;g.style.bottom=dn?'-1px':I;g.style.left=lf?'-1px':I;g.style.right=rt?'-1px':I;
+   g.style.borderTopWidth=up?0:'1px';g.style.borderBottomWidth=dn?0:'1px';g.style.borderLeftWidth=lf?0:'1px';g.style.borderRightWidth=rt?0:'1px';
+   c.appendChild(g);
+   if(S.cages[k].cells[0]===i){const s=document.createElement('b');s.className='sum';s.textContent=S.cages[k].sum;c.appendChild(s)}
+  }
+  const n=document.createElement('div');n.className='n';c.appendChild(n);
+  const v=document.createElement('span');v.className='v';c.appendChild(v);
+  c.dataset.i=i;el.appendChild(c);
+ }
+ if(S.lines?.length||has(S,'diag'))el.insertAdjacentHTML('beforeend',linesSvg(S));
+}
+const METRO=['#d0584f','#4f8fd0','#55a86a','#d0923f','#a070cc'];
+function linesSvg(S){
+ const xy=i=>[CL[i]*10+5,RW[i]*10+5],path=p=>'M'+p.map(q=>q.map(v=>+v.toFixed(2)).join(' ')).join('L');
+ const D=has(S,'diag')?'<path d="M1 1L89 89M89 1L1 89" stroke="#e5b85c" stroke-opacity=".45" stroke-width=".7"/>':'';
+ return `<svg class="lines" viewBox="0 0 90 90" aria-hidden="true">${D}${S.lines.map((l,k)=>{const p=l.cells.map(xy);let g='';
+  if(l.t==='thermo')g=`<g opacity=".5" stroke="#b5533c" fill="none"><path d="${path(p)}" stroke-width="2.6"/><circle cx="${p[0][0]}" cy="${p[0][1]}" r="3.6" fill="#b5533c" stroke="none"/></g>`;
+  if(l.t==='rives')g=`<g opacity=".5"><path d="${path(p)}" stroke="#2f9d97" stroke-width="2.4"/>${p.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="1.9" fill="#2f9d97"/>`).join('')}</g>`;
+  if(l.t==='metro')g=`<g opacity=".5" stroke="${METRO[k%5]}"><path d="${path(p)}" stroke-width="2.2"/>${p.map((q,x)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${x&&x<p.length-1?2.2:3}" fill="${METRO[k%5]}" stroke="none"/>`).join('')}</g>`;
+  if(l.t==='taxi'){const [a,b]=p,u=Math.hypot(b[0]-a[0],b[1]-a[1]),q=[[a[0]+(b[0]-a[0])*3.9/u,a[1]+(b[1]-a[1])*3.9/u],...p.slice(1)],e=p[p.length-1],f=p[p.length-2],t=Math.atan2(e[1]-f[1],e[0]-f[0]),h=x=>[e[0]-2.6*Math.cos(t+x),e[1]-2.6*Math.sin(t+x)];
+   g=`<g opacity=".6" stroke="#d9a72e" stroke-width=".9"><circle cx="${a[0]}" cy="${a[1]}" r="3.9"/><path d="${path(q)}${path([h(.6),e,h(-.6)])}"/></g>`}
+  return `<g data-l="${k}">${g}</g>`}).join('')}</svg>`;
+}
+function paintBoard(el,S,o={}){
+ const cells=el.children,sel=S.sel??-1,sv=sel>=0?S.val[sel]:0,hl=o.highlight!==false,L=lit(S);
+ S.lines?.forEach((l,k)=>el.querySelector(`[data-l="${k}"]`).classList.toggle('off',!seen(L,l.cells)));
+ for(let i=0;i<81;i++){
+  const c=cells[i],v=S.val[i];
+  c.classList.toggle('giv',!!S.giv[i]);c.classList.toggle('usr',!S.giv[i]&&!!v);
+  c.classList.toggle('sel',i===sel);
+  const dk=!!L&&!L[i];if(!dk&&c.classList.contains('dark'))c.classList.add('lit');else if(dk)c.classList.remove('lit');c.classList.toggle('dark',dk);
+  c.classList.toggle('zone',hl&&sel>=0&&i!==sel&&peersOf(S,sel).includes(i));
+  c.classList.toggle('cagehl',hl&&sel>=0&&S.cages&&i!==sel&&S.cageOf[i]===S.cageOf[sel]&&seen(L,S.cages[S.cageOf[i]].cells));
+  c.classList.toggle('same',hl&&!!sv&&v===sv&&i!==sel);
+  c.classList.toggle('err',!!v&&!S.giv[i]&&o.check&&v!==S.sol[i]);
+  c.classList.toggle('target',o.target===i);
+  c.classList.toggle('why',!!o.why&&o.why.includes(i));
+  c.querySelector('.v').textContent=v||'';
+  const nm=v?0:(S.notes?.[i]||0),n=c.querySelector('.n');
+  n.innerHTML=nm?[1,2,3,4,5,6,7,8,9].map(d=>(nm>>d&1)?`<span${hl&&d===sv?' class="hl"':''}>${d}</span>`:'<span></span>').join(''):'';
+ }
+}
+function buildPad(el,onDigit){
+ el.innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}<small></small></button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('button');if(b)onDigit(+b.dataset.d)};
+}
+
+// ================= Partie =================
+let G=null,undo=[],paused=false,notesMode=false,timerT=0;
+const MAXERR=3,HINTS=3;
+function startGame(mode,level,daily,trip,rules=[]){
+ busy(()=>{
+  const gen=()=>generate(mode,level,rules);
+  const P=daily?seeded('ks-daily-'+daily,gen):trip?seeded('ks-trip-'+trip,gen):gen();
+  G={mode,level,rules,daily:daily||null,trip:trip||null,on:todayKey(),...P,val:P.giv.slice(),notes:Array(81).fill(0),err:0,hints:HINTS,time:0,state:'play',sel:-1};
+  undo=[];paused=false;notesMode=false;HI=null;
+  if(SET.autoFill)fillNotes();
+  gstat(mode,level).played++;saveST();
+  openGame();
+ });
+}
+function resume(k){const g=saved(k);if(!g)return;G=g;undo=[];paused=false;notesMode=false;HI=null;openGame()}
+let HI=null; // indice affiché : {target, why}
+function openGame(){
+ buildBoard($('gBoard'),G);buildPad($('gPad'),place);
+ const nm=ruleNames(rulesOf(G));
+ if(G.trip){ST.lastTrip=G.trip;saveST()}
+ $('gTitle').innerHTML=G.daily?`${G.daily===todayKey()?'Killer du jour':saveName(G)}<small>${LVNAME[G.level]}</small>`:G.trip?`${saveName(G)}<small>${G.mode==='killer'?'Killer':'Classique'} ${LVNAME[G.level].toLowerCase()}</small>`:`${G.mode==='killer'?'Killer':'Classique'}<small>${LVNAME[G.level]}</small>`;
+ $('gVeil').classList.remove('on');show('game');renderGame();runTimer();
+ $('gRule').hidden=!nm;$('gRule').innerHTML=nm?`<b>${nm}</b><span>${rulesOf(G).length>1?'Deux règles à la fois. Touche pour les revoir.':RULES[G.rules[0]].s}</span>`:'';
+ if(rulesOf(G).some(x=>!ST.seen?.[x])){for(const x of G.rules)(ST.seen??={})[x]=1;saveST();ruleSheet()}
+}
+function ruleSheet(){
+ sheet(G.rules.map(x=>`<div class="title">${RULES[x].n}</div><div class="explain">${RULES[x].d}</div>`).join('')+`<div class="small muted" style="margin:-6px 0 18px">En plus des règles habituelles${G.cages?' du Killer':' du sudoku'}.</div><button class="btn wide press" id="shA">Compris</button>`);
+ $('shA').onclick=closeSheet;
+}
+$('gRule').onclick=()=>{if(G?.state==='play'&&!paused)ruleSheet()};
+function storeGame(){if(!G)return;const a=saves(),k=slotOf(G);if(G.state==='play')a[k]={...G,at:Date.now()};else delete a[k];LS.set('ks2saves',a)}
+function renderGame(){
+ paintBoard($('gBoard'),G,{check:SET.liveCheck,highlight:SET.highlight,target:HI?.target,why:HI?.why});
+ $('gErr').textContent=SET.maxErr&&!G.noLimit?`${G.err}/${MAXERR}`:G.err;
+ $('gHints').textContent=G.hints;$('gTimeWrap').hidden=!SET.timer;$('gTime').textContent=fmt(G.time);
+ $('gNotes').classList.toggle('on',notesMode);$('gPad').classList.toggle('notes',notesMode);
+ const cnt=Array(10).fill(0);for(let i=0;i<81;i++)if(G.val[i]&&G.val[i]===G.sol[i])cnt[G.val[i]]++;
+ qa('#gPad button').forEach(b=>{const d=+b.dataset.d;b.classList.toggle('gone',cnt[d]>=9);b.querySelector('small').textContent=9-cnt[d]||''});
+ renderCombo();
+}
+function runTimer(){clearInterval(timerT);timerT=setInterval(()=>{if(view==='game'&&G&&G.state==='play'&&!paused&&!document.hidden){G.time++;$('gTime').textContent=fmt(G.time);if(G.time%5===0)storeGame()}},1000)}
+const editable=i=>G&&G.state==='play'&&!paused&&i>=0&&!G.giv[i]&&!(G.val[i]&&G.val[i]===G.sol[i]&&SET.liveCheck);
+const snap=()=>{HI=null;undo.push({val:G.val.slice(),notes:G.notes.slice()});if(undo.length>200)undo.shift()};
+function place(d){
+ const i=G.sel;if(!editable(i))return;
+ snap();
+ if(notesMode){G.notes[i]^=1<<d;G.val[i]=0;commit();return}
+ if(G.val[i]===d){G.val[i]=0;commit();return}
+ G.val[i]=d;G.notes[i]=0;
+ const cell=$('gBoard').children[i];cell.classList.remove('pop');void cell.offsetWidth;cell.classList.add('pop');
+ if(d!==G.sol[i]){
+  G.err++;
+  if(SET.maxErr&&!G.noLimit&&G.err>=MAXERR){commit();return lose()}
+ }else{
+  if(SET.autoClean){for(const j of peersOf(G,i))G.notes[j]&=~(1<<d);if(G.cages)for(const j of G.cages[G.cageOf[i]].cells)G.notes[j]&=~(1<<d)}
+  if(SET.autoPrune)pruneNotes();
+  flashDone(i);
+ }
+ commit();checkWin();
+}
+function flashDone(i){
+ const ok=cs=>cs.every(j=>G.val[j]===G.sol[j]);
+ const groups=housesOf(G).filter(h=>h.cells.includes(i)).map(h=>h.cells);
+ if(G.cages)groups.push(G.cages[G.cageOf[i]].cells);
+ const cells=$('gBoard').children;
+ for(const g of groups)if(ok(g))g.forEach((j,n)=>setTimeout(()=>{cells[j].classList.remove('flash');void cells[j].offsetWidth;cells[j].classList.add('flash')},n*25));
+}
+function commit(){renderGame();storeGame()}
+// ---- Candidats (lignes, colonnes, carrés + combinaisons de cage) ----
+let strict=false; // strict : ignore les chiffres faux, même si « Montrer les erreurs » est coupé
+const knownVal=i=>{const v=G.val[i];return v&&(G.giv[i]||(!strict&&!SET.liveCheck)||v===G.sol[i])?v:0};
+function baseMasks(){const b=Array(81).fill(0);for(let i=0;i<81;i++){if(knownVal(i))continue;let m=0x3FE;for(const j of peersOf(G,i)){const v=knownVal(j);if(v)m&=~(1<<v)}b[i]=m}return b}
+const cageSeen=(k,L=lit(G))=>seen(L,G.cages[k].cells);
+function cageInfo(k,base){
+ const cg=G.cages[k],emp=[],at=[];
+ const {al,combos}=fit(cg.cells.map((i,j)=>{const v=knownVal(i);if(v)return 1<<v;emp.push(i);at.push(j);return base[i]}),cg.sum);
+ return {emp,allowed:at.map(j=>al[j]),combos};
+}
+function computeCands(base=baseMasks()){
+ const c=base.slice(),L=lit(G);
+ G.cages?.forEach((_,k)=>{if(!cageSeen(k,L))return;const {emp,allowed}=cageInfo(k,base);emp.forEach((i,x)=>c[i]=allowed[x])});
+ G.lines?.forEach(l=>{if(!seen(L,l.cells))return;const M=[];for(const i of l.cells){const v=knownVal(i);M[i]=v?1<<v:c[i]}const al=lineFit(G,l,M);l.cells.forEach((i,j)=>{if(c[i])c[i]&=al[j]})});
+ return c;
+}
+function fillNotes(){const c=computeCands();for(let i=0;i<81;i++)if(!G.val[i])G.notes[i]=c[i]}
+function pruneNotes(){const c=computeCands();for(let i=0;i<81;i++)if(G.notes[i]&&!G.val[i])G.notes[i]&=c[i]}
+function renderCombo(){
+ const el=$('gCombo');el.hidden=!(SET.cageHelp&&G.cages);if(el.hidden)return;
+ if(G.sel<0){el.innerHTML='Touche une case pour voir les combinaisons de sa cage';return}
+ if(!cageSeen(G.cageOf[G.sel])){el.innerHTML='Cette cage est encore dans la nuit';return}
+ const k=G.cageOf[G.sel],cg=G.cages[k],all=COMBOS[cg.cells.length][cg.sum]||[],{combos}=cageInfo(k,baseMasks());
+ el.innerHTML=`Cage ${cg.sum} :`+all.map(m=>`<span class="${combos.has(m)?'':'no'}">${digitsOf(m).join('')}</span>`).join('');
+}
+function checkWin(){if(G.val.every((v,i)=>v===G.sol[i]))win()}
+function win(){
+ G.state='won';storeGame();clearInterval(timerT);
+ const s=gstat(G.mode,G.level);s.won++;const rec=!rulesOf(G).length&&(!s.best||G.time<s.best);if(rec)s.best=G.time;
+ for(const x of rulesOf(G))(ST.rules??={})[x]=1;
+ let extra='',said=rec?'Nouveau record personnel.':'Bien joué.';const pure=!G.err&&G.hints===HINTS;if(pure)ST.clean=(ST.clean||0)+1;
+ if(G.trip){const c=(G.trip-1)/10|0,was=cityDone(c),n=Math.max(1,3-(G.err?1:0)-(G.hints<HINTS?1:0));ST.trip[G.trip]=Math.max(ST.trip[G.trip]||0,n);if(!was&&cityDone(c))said=`${TRIP[c]} est visitée : tampon ajouté à ton voyage.`;extra=`<div class="stars xl">${starsHtml(n)}</div>`}
+ if(G.daily){const late=!!G.on&&G.on!==G.daily;if(!dayDone(G.daily)&&!(late&&ST.daily[G.daily]))ST.daily[G.daily]={t:G.time,e:G.err,...(late&&{late:1})};extra=`<div class="kv"><div><span>Série</span></div><b>${plural(streak(),'jour')}</b></div>`}
+ saveST();HI=null;renderGame();[...$('gBoard').children].slice(0,81).forEach((c,i)=>setTimeout(()=>{c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')},(RW[i]+CL[i])*45));
+ const more=G.daily?(G.daily===todayKey()?'Voir les problèmes du jour':'Autres jours'):G.trip?(tripNext(G.trip)?'Étape suivante':'Voir le voyage'):'Nouvelle grille';
+ sheet(`<div class="res ok">Grille résolue</div>${G.trip?extra:''}<div class="explain">${said}</div>
+  <div class="kv"><span>Temps</span><b>${fmt(G.time)}</b></div><div class="kv"><span>Erreurs</span><b>${G.err}</b></div>${G.trip?'':extra}
+  <button class="btn wide press" id="shA">${more}</button><button class="btn ghost wide press" id="shB">Accueil</button>`);
+ $('shA').onclick=()=>{closeSheet();if(G.daily){if(G.daily===todayKey())return startDailyPuzzles();show('today');return openCal(G.daily)}if(G.trip){const n=tripNext(G.trip);return n?startTrip(n):show('trip')}startGame(G.mode,G.level)};
+ $('shB').onclick=()=>{closeSheet();show(G.trip?'trip':'today')};
+ checkAch();
+}
+function lose(){
+ G.state='lost';storeGame();clearInterval(timerT);
+ sheet(`<div class="res bad">3 erreurs</div><div class="explain">La partie est terminée. Tu peux continuer sans limite d'erreurs ou repartir de zéro.</div>
+  <button class="btn wide press" id="shA">Continuer quand même</button><button class="btn ghost wide press" id="shB">${G.daily||G.trip?'Recommencer':'Nouvelle grille'}</button>`);
+ $('shA').onclick=()=>{closeSheet();G.state='play';G.noLimit=true;storeGame();runTimer();renderGame()};
+ $('shB').onclick=()=>{closeSheet();startGame(G.mode,G.level,G.daily,G.trip,rulesOf(G))};
+}
+$('gBoard').onclick=e=>{const c=e.target.closest('.c');if(!c||!G||paused)return;G.sel=+c.dataset.i;if(HI&&G.sel!==HI.target)HI=null;renderGame()};
+$('gUndo').onclick=()=>{if(!G||G.state!=='play'||!undo.length)return;HI=null;Object.assign(G,undo.pop());G.giv.forEach((v,i)=>{if(v){G.val[i]=v;G.notes[i]=0}});commit()};
+$('gErase').onclick=()=>{const i=G?.sel;if(!editable(i)||(!G.val[i]&&!G.notes[i]))return;snap();G.val[i]=0;G.notes[i]=0;commit()};
+$('gNotes').onclick=()=>{notesMode=!notesMode;renderGame()};
+$('gAuto').onclick=()=>{if(!G||G.state!=='play'||paused)return;snap();fillNotes();commit();toast('Notes remplies')};
+// ---- Indices expliqués : cherche une déduction vraie, de la plus simple à la plus dure ----
+function stepCtx(){strict=true;const base=baseMasks(),c=computeCands(base);strict=false;return {base,c,L:lit(G)}}
+function findStep(only,cx=stepCtx(),easy){ // easy : sans les techniques difficiles
+ const {base,c,L}=cx,H9=housesOf(G),one=m=>pop(m)===1,known=j=>G.val[j]===G.sol[j];
+ const open=ALL.filter(i=>!known(i)),T=only>=0?[only]:open,vis=i=>cageSeen(G.cageOf[i],L);
+ const art={ligne:'cette ligne',colonne:'cette colonne','carré':'ce carré',diagonale:'cette diagonale'};
+ for(const i of T)if(one(base[i]))return {k:'single',i,why:peersOf(G,i).filter(known),t:has(G,'diag')?'Autour de cette case (ligne, colonne, carré, diagonale), on voit déjà tous les chiffres sauf un.':'La ligne, la colonne et le carré de cette case contiennent déjà tous les chiffres sauf un.'};
+ if(G.cages)for(const i of T){if(!vis(i))continue;const cg=G.cages[G.cageOf[i]],o=cg.cells.filter(j=>j!==i);if(o.every(known))return {k:'cage1',i,why:o,t:o.length?`Il ne manque que cette case dans la cage. Total ${cg.sum}, déjà posé : ${o.reduce((a,j)=>a+G.sol[j],0)}.`:`Cette cage n'a qu'une case : son total donne le chiffre.`}}
+ for(const i of T)for(const H of H9)if(H.cells.includes(i)){const d=G.sol[i];if(H.cells.every(j=>j===i||known(j)||!(base[j]>>d&1)))return {k:'hidden',i,why:H.cells.filter(j=>j!==i),t:`Dans ${art[H.t]}, le ${d} ne peut aller que dans cette case : les autres sont remplies ou voient déjà un ${d}.`}}
+ for(const l of G.lines||[]){if(!seen(L,l.cells))continue;const M=[];for(const i of l.cells)M[i]=known(i)?1<<G.sol[i]:base[i];const al=lineFit(G,l,M);
+  for(const i of T){const j=l.cells.indexOf(i);if(j>=0&&one(al[j]))return {k:l.t,i,why:l.cells.filter(x=>x!==i),t:`${RULES[l.t].n} : ${RULES[l.t].s[0].toLowerCase()+RULES[l.t].s.slice(1)} Avec les chiffres déjà vus autour, une seule valeur marche ici.`}}}
+ if(G.cages){
+  for(const i of T)if(vis(i)&&one(c[i])){const cg=G.cages[G.cageOf[i]];return {k:'combo',i,why:cg.cells.filter(j=>j!==i),t:`Regarde la cage de total ${cg.sum}${G.lines?.some(l=>l.cells.includes(i))?' et la ligne spéciale':''}. Avec les chiffres déjà vus autour, une seule valeur marche ici.`}}
+  for(const i of T)for(const H of HOUSES)if(H.cells.includes(i)){
+   const left=H.cells.filter(j=>!known(j)&&!(vis(j)&&G.cages[G.cageOf[j]].cells.every(x=>H.cells.includes(x))));
+   if(left.length===1&&left[0]===i)return {k:'r45',i,why:H.cells.filter(j=>j!==i),t:`Règle du 45 : ${art[H.t]} fait toujours 45. Additionne les cages entièrement dedans et les chiffres déjà posés. Cette case vaut ce qui manque.`}}
+ }
+ for(const i of T)for(const H of H9)if(H.cells.includes(i)){const d=G.sol[i];if(H.cells.every(j=>j===i||known(j)||!(c[j]>>d&1)))return {k:'hcage',i,why:H.cells.filter(j=>j!==i),t:`Dans ${art[H.t]}, le ${d} ne peut aller que dans cette case : ${G.cages?'les combinaisons des cages':'les lignes spéciales'} l'interdisent ailleurs.`}}
+ if(easy)return null;
+ // Technique difficile : on montre la première, puis la case qu'elle débloque
+ const M=ALL.map(i=>known(i)?1<<G.sol[i]:0x3FE),log={};let hit=-1;
+ deduce(G,M,2,log,M=>(hit=open.find(i=>one(M[i]))??-1)>=0);
+ return hit<0?null:{k:log.k||'chain',i:hit,why:(log.cells||[]).filter(j=>j!==hit),t:log.t?`${log.t} En suivant cette piste, la case dorée n'a plus qu'une valeur.`:'En croisant les règles pas à pas, cette case n\'a plus qu\'une valeur possible.'};
+}
+$('gHint').onclick=()=>{
+ if(!G||G.state!=='play'||paused)return;
+ if(!HI){
+  const sel=G.sel>=0&&!G.giv[G.sel]&&G.val[G.sel]!==G.sol[G.sel]?G.sel:-1;
+  const h=(sel>=0&&findStep(sel))||findStep(-1)||{i:sel>=0?sel:ALL.find(j=>G.val[j]!==G.sol[j]),why:[],t:'Pas de déduction simple pour l\'instant : il faut croiser plusieurs idées. Tu peux révéler cette case.'};
+  if(h.i==null)return;
+  HI={target:h.i,why:h.why,t:h.t};G.sel=h.i;commit();
+ }
+ const i=HI.target;
+ $('scrim').classList.add('clear');
+ sheet(`<div class="title">Regarde la case dorée</div><div class="explain">${HI.t}</div><button class="btn wide press" id="shA">Je trouve seul</button><button class="btn ghost wide press" id="shB" ${G.hints?'':'disabled style="opacity:.4"'}>${G.hints?`Placer le chiffre (${plural(G.hints,'joker')})`:'Plus de joker pour placer le chiffre'}</button>`);
+ $('shA').onclick=closeSheet;
+ $('shB').onclick=()=>{if(!G.hints)return;closeSheet();snap();G.hints--;G.val[i]=G.sol[i];G.notes[i]=0;G.giv[i]=G.sol[i];
+  if(SET.autoClean){for(const j of peersOf(G,i))G.notes[j]&=~(1<<G.sol[i]);if(G.cages)for(const j of G.cages[G.cageOf[i]].cells)G.notes[j]&=~(1<<G.sol[i])}
+  if(SET.autoPrune)pruneNotes();flashDone(i);commit();checkWin()};
+};
+$('gPause').onclick=()=>{if(G.state!=='play')return;paused=true;$('gVeil').classList.add('on')};
+$('gResume').onclick=()=>{paused=false;$('gVeil').classList.remove('on')};
+$('gBack').onclick=()=>{storeGame();show(G.daily?'today':G.trip?'trip':'play')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&view==='game')storeGame()});
+
+// ================= Problèmes =================
+let Z=null; // {list|null, idx, rush, ...p, val, answered}
+function puzzleState(p){return {...p,val:p.giv.slice(),sel:p.target,notes:null}}
+function startPuzzle(){busy(()=>{Z={mode:'rated',...puzzleState(genPuzzle(chooseType(ST.rating)))};openPuzzle()})}
+function startDailyPuzzles(){
+ const k=todayKey(),done=ST.dailyPz[k]||0;
+ if(done>=3){show('today');return toast('Problèmes du jour terminés. Reviens demain.')}
+ busy(()=>{
+  const list=seeded('ks-pz-'+k,()=>[['cage2','r45','thermo','rives'],['combo','metro','taxi','hcage'],['lock','pair','hcage','taxi']].reduce((a,p)=>[...a,pick(p.filter(t=>!a.includes(t)))],[]).map(genPuzzle));
+  Z={mode:'daily',list,idx:done,...puzzleState(list[done])};openPuzzle();
+ });
+}
+let rushT=0;
+function startRush(){busy(()=>{Z={mode:'rush',score:0,lives:3,end:Date.now()+180000,level:550,...puzzleState(genPuzzle(chooseType(550)))};openPuzzle();rushT=setInterval(tickRush,250)})}
+function tickRush(){if(!Z||Z.mode!=='rush')return clearInterval(rushT);const left=Math.max(0,Z.end-Date.now());$('zBar').style.width=left/1800+'%';$('zRight').textContent=fmt(Math.ceil(left/1000));if(!left)endRush()}
+function openPuzzle(){
+ buildBoard($('zBoard'),Z);buildPad($('zPad'),answer);
+ $('zRushBar').hidden=Z.mode!=='rush';
+ show('puzzle');renderPuzzle();
+}
+function renderPuzzle(){
+ const m=Z.mode;
+ $('zTitle').innerHTML=m==='rush'?`Rush<small>${plural(Z.score,'point')}</small>`:m==='daily'?`Problème du jour<small>${Z.idx+1} sur 3</small>`:`${Z.name}<small>Difficulté ${Z.rating}</small>`;
+ $('zLeft').innerHTML=m==='rush'?`<span class="lives">${[0,1,2].map(k=>`<i class="${k<Z.lives?'':'off'}"></i>`).join('')}</span>`:m==='rated'?`Classement <b>${ST.rating}</b>`:Z.name;
+ if(m!=='rush')$('zRight').textContent='';
+ $('zPrompt').innerHTML=Z.answered?'':`Quel chiffre va dans la case dorée ?${rulesOf(Z).length?`<div class="small muted" style="font-weight:400;margin-top:6px">${RULES[Z.rules[0]].s}</div>`:''}`;
+ paintBoard($('zBoard'),Z,{highlight:false,target:Z.target,why:Z.answered?Z.why:null,check:true});
+ qa('#zPad button').forEach(b=>b.querySelector('small').textContent='');
+}
+function answer(d){
+ if(!Z||Z.answered)return;
+ const ok=d===Z.sol[Z.target];
+ Z.val[Z.target]=d;Z.answered=true;
+ if(Z.mode==='rush'){
+  if(ok)Z.score++;else Z.lives--;renderPuzzle();
+  setTimeout(()=>{if(Z.lives<=0)return endRush();Z.level+=ok?70:0;Object.assign(Z,puzzleState(genPuzzle(chooseType(Z.level))),{answered:false});buildBoard($('zBoard'),Z);renderPuzzle()},ok?350:1100);
+  return;
+ }
+ let deltaTxt='';
+ if(Z.mode==='rated'){
+  const E=1/(1+10**((Z.rating-ST.rating)/400)),k=ST.pzDone<20?40:24,dl=Math.round(k*((ok?1:0)-E))||(ok?1:-1);
+  ST.rating=Math.max(100,ST.rating+dl);ST.rh.push(ST.rating);if(ST.rh.length>40)ST.rh.shift();
+  deltaTxt=`<span class="delta" style="color:${dl>0?'var(--ok)':'var(--bad)'}">${dl>0?'+':''}${dl}</span>`;
+ }
+ ST.pzDone++;if(ok)ST.pzOk++;
+ if(Z.mode==='daily'){const k=todayKey();ST.dailyPz[k]=Math.max(ST.dailyPz[k]||0,Z.idx+1)}
+ saveST();renderPuzzle();checkAch();
+ const last=Z.mode==='daily'&&Z.idx>=2;
+ setTimeout(()=>{
+  sheet(`<div class="row"><div class="res ${ok?'ok':'bad'} grow">${ok?'Exact':'Raté, c\'était '+Z.sol[Z.target]}</div>${deltaTxt}</div>
+   <div class="explain">${Z.explain}</div>
+   <button class="btn wide press" id="shA">${last?'Terminer':'Problème suivant'}</button><button class="btn ghost wide press" id="shB">Revoir la grille</button>`);
+  $('shA').onclick=()=>{closeSheet();nextPuzzle()};
+  $('shB').onclick=()=>{closeSheet();$('zPrompt').innerHTML='<button class="btn ghost press" id="zNext">Suivant</button>';$('zNext').onclick=nextPuzzle};
+ },450);
+}
+function nextPuzzle(){
+ if(Z.mode==='daily'){
+  if(Z.idx>=2){show('today');return toast('Problèmes du jour terminés')}
+  const idx=Z.idx+1;Z={...Z,idx,...puzzleState(Z.list[idx]),answered:false};buildBoard($('zBoard'),Z);return renderPuzzle();
+ }
+ startPuzzle();
+}
+function endRush(){
+ clearInterval(rushT);if(!Z||Z.mode!=='rush')return;
+ const s=Z.score,rec=s>ST.rush;if(rec)ST.rush=s;saveST();Z.answered=true;checkAch();
+ sheet(`<div class="res">${plural(s,'problème')}</div><div class="explain">${rec?'Nouveau record !':'Record : '+ST.rush}</div>
+  <button class="btn wide press" id="shA">Rejouer</button><button class="btn ghost wide press" id="shB">Terminer</button>`);
+ $('shA').onclick=()=>{closeSheet();startRush()};$('shB').onclick=()=>{closeSheet();show('puzzles')};
+}
+$('zBack').onclick=()=>{clearInterval(rushT);const m=Z?.mode;Z=null;show(m==='daily'?'today':'puzzles')};
+$('scrim').onclick=()=>{}; // les feuilles se ferment par leurs boutons
+
+// ================= Écrans =================
+function renderToday(){
+ const k=todayKey(),s=streak();
+ const ds=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});$('tDate').textContent=ds[0].toUpperCase()+ds.slice(1);
+ $('tStreak').textContent=s?plural(s,'jour')+' de suite':'Commence ta série';
+ $('tStreakSub').textContent=dayDone(k)?'Défi du jour réussi. À demain.':s?'Résous le Killer du jour pour la garder.':'Résous le Killer du jour, chaque jour.';
+ const mon=addDays(k,-((kdate(k).getDay()+6)%7));
+ $('tWeek').innerHTML=[...Array(7)].map((_,n)=>{const d=addDays(mon,n);return `<div><b class="${dayDone(d)?'done':''} ${d===k?'today':''}"></b>${'LMMJVSD'[n]}</div>`}).join('');
+ const lv=dailyLevel(k);
+ const rs=dailyRules(k);$('tDailyT').textContent=rs.length?'Killer du jour : '+ruleNames(rs):'Killer du jour';
+ $('tDailyLv').textContent=LVNAME[lv]+(rs.length?' · '+RULES[rs[0]].s:'')+(dayDone(k)?' · résolu en '+fmt(ST.daily[k].t):'');
+ $('tDailyDots').textContent='';
+ const sv=saved('d:'+k);
+ $('tDailyBtn').textContent=sv?'Reprendre':dayDone(k)?'Rejouer':'Jouer';
+ $('tDailyBtn').onclick=()=>sv?resume('d:'+k):startGame('killer',lv,k,null,rs);
+ const pz=ST.dailyPz[k]||0;
+ $('tPzSub').textContent=pz>=3?'Terminés. À demain.':'Une idée à trouver par grille';
+ $('tPzDots').innerHTML=`${pz}<span class="muted">/3</span>`;
+ $('tPzBtn').textContent=pz>=3?'Terminés':pz?'Continuer':'Commencer';
+ $('tPzBtn').onclick=startDailyPuzzles;
+ resumeList($('tResume'),3);
+}
+// Calendrier des défis (12 derniers mois)
+function openCal(key){
+ const t=todayKey(),d0=kdate(key||t),y=d0.getFullYear(),m=d0.getMonth(),now=kdate(t);
+ const back=(now.getFullYear()-y)*12+now.getMonth()-m,off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+ const name=d0.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+ sheet(`<div class="row"><button class="icon press" id="cP" aria-label="Mois précédent" ${back>=11?'disabled style="opacity:.25"':''}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="title grow" style="text-align:center">${name[0].toUpperCase()+name.slice(1)}</div><button class="icon press" id="cN" aria-label="Mois suivant" ${back<=0?'disabled style="opacity:.25"':''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="cal">${[...'LMMJVSD'].map(x=>`<div>${x}</div>`).join('')}${'<div></div>'.repeat(off)}${[...Array(n)].map((_,j)=>{const k=dkey(new Date(y,m,j+1)),r=ST.daily[k];return `<button data-k="${k}" class="${r?(r.late?'late':'done'):''} ${k===t?'today':''}" ${k>t?'disabled':''}>${j+1}</button>`}).join('')}</div>
+  <div class="small muted" style="margin-bottom:16px">Un défi rattrapé est noté ici, mais ne compte pas dans ta série.</div><button class="btn ghost wide press" id="shB">Fermer</button>`);
+ $('cP').onclick=()=>openCal(dkey(new Date(y,m-1,1)));$('cN').onclick=()=>openCal(dkey(new Date(y,m+1,1)));$('shB').onclick=closeSheet;
+ qa('.cal button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;closeSheet();saved('d:'+k)?resume('d:'+k):startGame('killer',dailyLevel(k),k,null,dailyRules(k))});
+}
+$('tCal').onclick=()=>openCal();
+function renderPuzzles(){
+ $('pRating').textContent=ST.rating;
+ const h=ST.rh,d=h.length>1?h[h.length-1]-h[Math.max(0,h.length-11)]:0;
+ $('pTrend').innerHTML=d?`<span style="color:${d>0?'var(--ok)':'var(--bad)'}">${d>0?'▲':'▼'} ${Math.abs(d)}</span>`:'';
+ const lo=Math.min(...h)-20,hi=Math.max(...h)+20,pts=h.map((v,n)=>`${h.length>1?n/(h.length-1)*300:150},${66-(v-lo)/(hi-lo)*62}`);
+ $('pSpark').innerHTML=h.length>1?`<path d="M${pts.join('L')}"/>`:'';
+ $('pRush').textContent=ST.rush;
+}
+$('pGo').onclick=startPuzzle;$('pRushGo').onclick=startRush;
+let playMode='killer';
+qa('#playSeg button').forEach(b=>b.onclick=()=>{playMode=b.dataset.m;renderPlay()});
+function renderPlay(){
+ qa('#playSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===playMode));
+ const D={killer:{facile:'Petites cages, quelques chiffres donnés',moyen:'Cages de 2 à 5 cases',difficile:'Grandes cages, très peu de chiffres',expert:'Cages jusqu\'à 7 cases',extreme:'Cages énormes, logique pure'},
+  classic:{facile:'38 chiffres donnés',moyen:'32 chiffres donnés',difficile:'Environ 25 chiffres donnés',expert:'Des techniques avancées',extreme:'Le plus dur, sans jamais deviner'}}[playMode];
+ $('playList').innerHTML=Object.keys(LVNAME).map(l=>{const s=gstat(playMode,l);return `<button class="li press" data-l="${l}"><div class="grow"><div style="font-weight:600;font-size:17px">${LVNAME[l]}</div><div class="small muted">${D[l]}${s.best?' · record '+fmt(s.best):''}</div></div><div class="lvl">${[1,2,3,4,5].map(n=>`<i class="${n<=LVN[l]?'on':''}"></i>`).join('')}</div><span class="chev">›</span></button>`}).join('');
+ qa('#playList .li').forEach(b=>b.onclick=()=>{
+  const l=b.dataset.l,k=playMode+':'+l,g=saved(k),m=playMode;if(!g)return startGame(m,l);
+  sheet(`<div class="res">Partie en cours</div><div class="explain">${saveName(g)}, ${fmt(g.time)}, ${pct(g)} % remplie.</div><button class="btn wide press" id="shA">Reprendre</button><button class="btn ghost wide press" id="shB">Nouvelle grille</button><button class="btn ghost wide press" id="shC">Annuler</button>`);
+  $('shA').onclick=()=>{closeSheet();resume(k)};$('shB').onclick=()=>{closeSheet();startGame(m,l)};$('shC').onclick=closeSheet;
+ });
+ resumeList($('playResume'),20);
+}
+const SETLIST=[['liveCheck','Montrer les erreurs'],['maxErr','Limite de 3 erreurs'],['timer','Chronomètre'],['highlight','Surligner ligne, colonne et cage'],['autoClean','Nettoyer les notes automatiquement'],['autoPrune','Notes toujours à jour'],['autoFill','Remplir les notes au départ'],['cageHelp','Combinaisons de la cage']];
+function renderProfile(){
+ const won=Object.values(ST.games).flatMap(m=>Object.values(m)).reduce((a,s)=>a+s.won,0);
+ const rows=[['Série actuelle',plural(streak(),'jour')],['Meilleure série',plural(bestStreak(),'jour')],['Classement problèmes',ST.rating],['Problèmes réussis',`${ST.pzOk} sur ${ST.pzDone}`],['Record Rush',ST.rush],['Grilles résolues',won]];
+ $('prStats').innerHTML=rows.map(([a,b])=>`<div class="li"><div class="grow muted">${a}</div><b style="font-weight:600">${b}</b></div>`).join('');
+ $('prAchT').textContent=`Succès · ${ACH.filter(a=>ST.ach[a[0]]).length} sur ${ACH.length}`;
+ $('prAch').innerHTML=ACH.map(([id,n,d,f,g])=>{const on=!!ST.ach[id];return `<div class="li"><span class="medal ${on?'on':''}">★</span><div class="grow"><div style="font-weight:600">${n}</div><div class="small muted">${d}</div></div><div class="small muted">${on?'Obtenu':Math.min(f(),g)+'/'+g}</div></div>`}).join('');
+ const best=[];for(const m of ['killer','classic'])for(const l of Object.keys(LVNAME)){const s=ST.games[m][l];if(s?.best)best.push([`${m==='killer'?'Killer':'Classique'} · ${LVNAME[l]}`,fmt(s.best)])}
+ $('prBest').innerHTML=best.length?best.map(([a,b])=>`<div class="li"><div class="grow muted">${a}</div><b style="font-weight:600">${b}</b></div>`).join(''):'<div class="li muted">Aucune grille terminée pour l\'instant</div>';
+ $('prSet').innerHTML=SETLIST.map(([k,t])=>`<button class="li" data-k="${k}"><div class="grow">${t}</div><span class="tg ${SET[k]?'on':''}"></span></button>`).join('');
+ qa('#prSet .li').forEach(b=>b.onclick=()=>{SET[b.dataset.k]=!SET[b.dataset.k];saveSET();renderProfile()});
+}
+$('prReset').onclick=()=>{
+ sheet(`<div class="res">Tout effacer ?</div><div class="explain">Ta série, ton classement, tes records et ta partie en cours seront supprimés.</div>
+  <button class="btn wide press" id="shA" style="background:var(--bad);color:#fff">Effacer</button><button class="btn ghost wide press" id="shB">Annuler</button>`);
+ $('shA').onclick=()=>{LS.del('ks2');LS.del('ks2saves');G=null;ST=blankStats();saveST();closeSheet();renderProfile();toast('Progression effacée')};
+ $('shB').onclick=closeSheet;
+};
+
+show('today');checkAch();
+</script>
+<script>
+// Mise à jour directe (sans Apple) : voir publier-maj.sh. Appliquée au retour dans l'appli.
+(async()=>{const U=window.Capacitor?.Plugins?.CapacitorUpdater;if(!U)return;try{
+ await U.notifyAppReady();
+ const {version,url,checksum}=await (await fetch('https://zoca06.github.io/killer-sudoku-maj/latest.json',{cache:'no-store'})).json();
+ if(!url||version===(await U.current()).bundle.version)return;
+ const b=await U.download({url,version,checksum});await U.next({id:b.id});
+}catch(e){}})();
+</script>
+</body>
+</html>
